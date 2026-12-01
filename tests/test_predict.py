@@ -34,7 +34,10 @@ class TestFoodClasses(unittest.TestCase):
 
 
 class TestCaloriesTable(unittest.TestCase):
-    UNMATCHED = {
+    # The last 9 dishes have no generic FDC entry; they are filled
+    # from direct Branded entries or documented proxies/compositions
+    # and must each carry approximate=True plus a basis note.
+    APPROXIMATE = {
         "beef_carpaccio", "beet_salad", "cannoli", "cheese_plate",
         "macarons", "panna_cotta", "poutine", "shrimp_and_grits",
         "takoyaki",
@@ -48,35 +51,45 @@ class TestCaloriesTable(unittest.TestCase):
             (ROOT / "data" / "food_classes.json").read_text()
         )["classes"]
         filled = 0
+        approximate = set()
         for i, entry in enumerate(entries):
             self.assertEqual(entry["index"], i)
             self.assertEqual(entry["food101_label"], classes[i])
-            # A filled value must be a plausible positive number;
-            # a null value is honest (not yet sourced). The old dummy
-            # formula 100 + 10*i must never reappear.
+            # Every entry must now have a plausible positive number;
+            # the old dummy formula 100 + 10*i must never reappear.
             v = entry.get("kcal_per_100g")
-            if v is not None:
-                filled += 1
-                self.assertGreater(v, 0)
-                self.assertLess(v, 2000)
-                self.assertNotEqual(v, 100 + 10 * i)
-                # A filled entry must be fully sourced.
-                self.assertIsNotNone(entry.get("fdc_id"))
-                self.assertIsNotNone(entry.get("fdc_food_name"))
-                self.assertIn(entry.get("data_type"),
-                              ("SR Legacy", "Survey", "Foundation"))
-                self.assertEqual(entry.get("retrieved"), "2026-12-01")
-                if entry.get("serving_g") is not None:
-                    from decimal import Decimal, ROUND_HALF_UP
-                    expected = int(Decimal(str(v * entry["serving_g"] / 100)).quantize(
-                        Decimal("1"), rounding=ROUND_HALF_UP))
-                    self.assertEqual(entry.get("serving_kcal"), expected)
-            else:
-                self.assertIn(entry["food101_label"], self.UNMATCHED)
+            self.assertIsNotNone(v, entry["food101_label"])
+            filled += 1
+            self.assertGreater(v, 0)
+            self.assertLess(v, 2000)
+            self.assertNotEqual(v, 100 + 10 * i)
+            # A filled entry must be sourced.
+            self.assertIsNotNone(entry.get("fdc_food_name"))
+            self.assertIn(entry.get("data_type"),
+                          ("SR Legacy", "Survey", "Foundation",
+                           "Branded", "Estimate"))
+            self.assertEqual(entry.get("retrieved"), "2026-12-01")
+            if entry.get("data_type") == "Estimate":
+                # Composition/proxy estimate: no single FDC id, but it
+                # must be flagged approximate with a documented basis.
                 self.assertIsNone(entry.get("fdc_id"))
-                self.assertIsNone(entry.get("serving_kcal"))
-        # Filled 2026-12-01 from USDA FoodData Central: 92 of 101.
-        self.assertEqual(filled, 92)
+                self.assertTrue(entry.get("approximate"))
+                self.assertTrue(entry.get("basis"))
+            else:
+                self.assertIsNotNone(entry.get("fdc_id"))
+            if entry.get("approximate"):
+                approximate.add(entry["food101_label"])
+                self.assertTrue(entry.get("basis"))
+            else:
+                self.assertFalse(entry.get("approximate", False))
+            if entry.get("serving_g") is not None:
+                from decimal import Decimal, ROUND_HALF_UP
+                expected = int(Decimal(str(v * entry["serving_g"] / 100)).quantize(
+                    Decimal("1"), rounding=ROUND_HALF_UP))
+                self.assertEqual(entry.get("serving_kcal"), expected)
+        # Filled 2026-12-01 from USDA FoodData Central: 101 of 101.
+        self.assertEqual(filled, 101)
+        self.assertEqual(approximate, self.APPROXIMATE)
 
 
 class TestImagePreprocessing(unittest.TestCase):

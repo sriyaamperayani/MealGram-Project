@@ -1,5 +1,5 @@
 """
-MealGram — Gradio demo app (DRAFT, not yet pushed to GitHub).
+MealGram — Gradio demo app.
 
 Extracted from the Gradio code in
 `MAIN GOOGLE COLAB FILES/calorie_estimator_final_submission.ipynb`
@@ -14,9 +14,9 @@ Extracted from the Gradio code in
   to get the label list.
 * Calories come from ``data/calories.json`` — the notebook used
   dummy values ``{i: 100 + i * 10 for i in range(101)}``.
-  That file is now filled from USDA FoodData Central (92 of 101
-  entries, 2026-12-01; 9 unmatched left null). Entries still
-  null are never shown as a calorie number.
+  That file is now filled from USDA FoodData Central (101 of 101
+  entries, 2026-12-01; 9 are labelled approximate, see
+  ``data/README.md``). Approximate entries are shown as estimates.
 * The model is loaded from ``models/food_classification_model.keras``
   (see ``models/README.md``). The legacy ``.h5`` file from the
   notebook must be re-exported to ``.keras`` first — the ``.h5``

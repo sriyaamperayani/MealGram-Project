@@ -47,7 +47,7 @@ Checked 2026-11-30 (commit `0247935`):
 
 ## Current state of `calories.json`
 
-Filled 2026-12-01 from USDA FoodData Central: **92 of 101 entries**.
+Filled 2026-12-01 from USDA FoodData Central: **101 of 101 entries**.
 Source: the official FDC downloadable CSVs — SR Legacy (2018-04)
 and Survey / FNDDS (2024-10-31) — matched by food name, with
 Energy (kcal per 100 g) taken verbatim. Spot-checked live via
@@ -56,11 +56,41 @@ checked across the batches, all matched the CSV values exactly.
 (The plural `/foods/<id>` path returns 404 — use the singular
 `/food/<id>` path.)
 
-**9 unmatched — left null, no value fabricated:** beef_carpaccio,
-beet_salad, cannoli, cheese_plate, macarons, panna_cotta, poutine,
-shrimp_and_grits, takoyaki. No close FDC entry exists for these
-in SR Legacy or Survey, so `app.py` shows no calorie number for
-them.
+**The last 9 — filled 2026-12-01 by searching the FDC API
+(Branded, Foundation, Survey and SR Legacy).** No direct generic
+FDC entry exists for beef_carpaccio, cheese_plate, poutine or
+takoyaki, so those four are documented approximations; the other
+five are direct Branded entries. All 9 carry
+`approximate: true` and a `basis` note in `calories.json`, and
+none of them is presented as an exact generic USDA value:
+
+* **Direct Branded entries** (verified live via
+  `/fdc/v1/food/<fdcId>`, label calories match the per-100 g
+  value): beet_salad → BEET SALAD, Dreamland, 1922885, 93 kcal/100g
+  (227 g serving, 211 kcal); cannoli → CANNOLI, Mandia, 1942720,
+  328 (1 cannolo 95 g, 312 kcal); macarons → FRENCH MACARONS,
+  560630, 444 (3 macarons 36 g, 160 kcal); panna_cotta →
+  CARAMEL PANNA COTTA FLAN, Gustare Vita, 2139257, 240 (1 cup
+  100 g, 240 kcal); shrimp_and_grits → SHRIMP AND GRITS,
+  FreshRealm, 2509825, 126 (1/4 container 191 g, 241 kcal).
+  Each is one brand's recipe, so each is approximate for the
+  dish in general.
+* **Proxy:** beef_carpaccio → Steak tartare (Survey 2706394),
+  216 kcal/100g — the closest generic raw-beef dish in FDC;
+  carpaccio is the same thin-sliced raw beef with olive oil
+  and parmesan instead of tartare's egg yolk and mustard.
+* **Composition estimates** (data_type `Estimate`, no single
+  fdc_id; components are FDC values, see each entry's `basis`):
+  cheese_plate → mean of Brie 334, Cheddar 409, Gouda/Edam 356,
+  Blue/Roquefort 353 = **363**; poutine → 60% french fries 225
+  + 25% cheese curds as Cheddar 409 + 15% beef gravy 53 = **245**;
+  takoyaki → 50% wheat-flour batter ~167 (flour 364 + egg 143 +
+  water/dashi) + 20% octopus, cooked 164 + 15% sauce and
+  mayonnaise ~379 (Worcestershire 77 + mayonnaise 680) + 15%
+  toppings ~30 = **178**. The Foundation CSV download has no
+  food descriptions in the copy used, so Foundation entries
+  were checked through the API instead (e.g. Beets, raw,
+  2685576, 44.6 kcal/100g); it contributed no dish on its own.
 
 **Approximate entries** (closest generic FDC entry used; see
 `fdc_food_name` for the exact match): gyoza → fried wonton/
