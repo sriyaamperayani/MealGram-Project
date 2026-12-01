@@ -1,200 +1,150 @@
-# MealGram : A convolutional neural network (CNN) powered Image-Based Food Calorie Estimator
+# MealGram — Food Calorie Estimator
 
-# TEAM NAME - Resilient Routes
+![Python](https://img.shields.io/badge/python-3.10-blue)
+![TensorFlow](https://img.shields.io/badge/TensorFlow-2.17.1-orange)
+![Gradio](https://img.shields.io/badge/Gradio-5.9.1-green)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow)
+
+> **One-line pitch:** Upload a photo of a dish and MealGram identifies
+> it (101 Food-101 dishes) and estimates its calories.
+
+A CNN food-image classifier — MobileNetV2 (ImageNet-pretrained)
++ Global Average Pooling + Dense 256 (ReLU) + Dropout 0.5 +
+Dense 101 (softmax) — trained on Food-101 (101 classes,
+101,000 images). Team project: **Resilient Routes** —
+Lakshmi Sriya Amperayani, Jayasurya Murali,
+Veera Venkata Vijaya Subhash, guided by Prof. Vijay Eranti.
+
+## Results — honest baseline
+
+| Metric | Baseline (original run) | Target |
+|---|---|---|
+| Top-1 accuracy | **54.5%** | 85% |
+| Top-5 accuracy | **81.4%** | 95% |
+| Test loss | 2.47 | — |
+
+These are the stored notebook outputs (test loss 2.4710,
+test accuracy 0.5451, test top-5 0.8140) and the numbers
+reported in the project report (p.1, Experiments & Results).
+The report's Introduction wrongly presents the 85% / 95%
+**targets** as if achieved — they were not.
+
+**Caveat:** the baseline itself is unreliable. The original
+training had no data augmentation, no shuffling in the data
+pipeline, no LR schedule, no label smoothing, no checkpoints,
+and no held-out test set — the 25,250-image TFDS "validation"
+split was used as both validation and test. Best validation
+accuracy during training was 66.3%, yet evaluation on the
+same split reported 54.5%. Treat 54.5% / 81.4% as an
+approximate baseline, not a clean single-run record.
+
+**Current work:** `train.py` is an improved two-stage
+fine-tune (head warm-up, then low-LR fine-tune, augmentation,
+proper shuffle, LR schedule, label smoothing, real held-out
+test set, checkpoints, `.keras` saves). Honestly qualified
+expectations, not promises: ~65–72% top-1 / ~88–92% top-5
+for MobileNetV2; ~72–78% / ~90–94% with a Phase-2 backbone
+swap (EfficientNetV2-B0 / ConvNeXt-Tiny). The 85% / 95%
+targets are not realistic for MobileNetV2. New numbers will
+replace this table only after a clean run is actually done.
+
+## Demo
+
+* **Gradio app:** `python app.py` (see Quickstart below).
+* **Hugging Face Space (old):**
+  https://huggingface.co/spaces/vmjs1412/DM-Final-Project-Calorie-Estimator
+  — **currently broken** (runtime error loading the legacy
+  `.h5` model) and owned by teammate `vmjs1412`.
+  A new Space under `sriyaamperayani` will replace it once
+  the retrained model is ready. Do not treat the old link
+  as a working demo.
+* **Video demo:** https://youtu.be/eL6LcxXEnBg
+* **Report:** `docs/report/MealGram-Project-Report.pdf`
+* **Slides:** `docs/presentation/MEAL-GRAM.pptx`
+
+## Quickstart
+
+```bash
+git clone https://github.com/sriyaamperayani/MealGram-Project.git
+cd MealGram-Project
+pip install -r requirements.txt
+
+# Get the model weights (not committed to the repo — see models/README.md):
+# download food_classification_model.keras from the Hugging Face Hub
+# model repo into models/, or set MEALGRAM_MODEL_PATH.
+
+python app.py
+# open http://127.0.0.1:7860
+```
+
+## Retraining
+
+```bash
+# Colab T4, ~1.5–2.5 h for both stages + eval, plus ~10–20 min
+# first-time Food-101 download (~4.65 GiB via TFDS).
+python train.py --backbone mobilenetv2 --epochs-a 10 --epochs-b 20 \
+    --batch 64 --unfreeze-from block_13 --label-smoothing 0.1 \
+    --out runs/mv2_v1
+```
+
+See `train.py` for the full plan: Stage A head-only warm-up
+(frozen backbone, Adam 1e-3), Stage B partial fine-tune
+(unfreeze from `block_13`, Adam 2e-5, cosine / plateau LR),
+augmentation, label smoothing 0.1, checkpoints + early
+stopping, and a true held-out test split (12,625 images).
+
+## Calories — what they are (and aren't)
+
+* Calorie values are **estimates** from USDA FoodData Central,
+  per 100 g (see `data/calories.json` and `data/README.md`).
+* The model **does not estimate portion size** — a per-serving
+  figure is only shown when a serving weight is recorded, and
+  is labelled as an estimate.
+* The original notebook's calorie values were dummy:
+  `100 + 10 × class_index`. Those have been removed. Until
+  `data/calories.json` is filled from USDA, the app shows no
+  calorie number and says so honestly.
+
+## Repo structure
+
+```
+MealGram-Project/
+├── app.py                 # Gradio demo (PIL fix, real calorie lookup)
+├── train.py               # Improved two-stage training
+├── requirements.txt       # Pinned: TF 2.17.1, Gradio 5.9.1, ...
+├── LICENSE                # MIT
+├── .gitignore
+├── data/
+│   ├── food_classes.json  # 101 Food-101 labels, TFDS order
+│   ├── calories.json      # USDA table (template until filled)
+│   └── README.md          # Calorie-source verdict
+├── models/
+│   └── README.md          # Where weights live (not in the repo)
+├── notebooks/             # Original Colab notebooks (archival)
+├── assets/inference/      # Inference screenshots
+├── docs/
+│   ├── presentation/      # MEAL-GRAM.pptx
+│   └── report/            # Final project report (PDF)
+└── tests/
+    └── test_predict.py    # Smoke tests (no model needed)
+```
+
+See `RESTRUCTURE.md` for the rename plan from the old
+ALL-CAPS folder names, and `DECISIONS.md` for the decisions
+behind the license, weights hosting, model format, demo
+redeploy, and calorie source.
+
+## Limitations
+
+* Baseline accuracy is well below the original targets; the
+  improved training in `train.py` has not been run yet.
+* Calorie values are estimates per 100 g; portion size is
+  not measured from the photo.
+* Food-101 training images contain label noise (by design);
+  test images were manually reviewed.
+* The old Hugging Face demo is broken and teammate-owned.
 
 ## Contributors
-Lakshmi Sriya Amperayani
 
-Jayasurya Murali
-
-Veera Venkata Vijaya Subhash
-
-## HUGGING FACE SPACES MODEL DEPLOYMENT LINK WITH UI - [hugging-space-url](https://huggingface.co/spaces/vmjs1412/DM-Final-Project-Calorie-Estimator)
-
-## Project Overview
-MealGram is an advanced machine learning system that estimates calorie content from food images, making calorie tracking more accessible and user-friendly. The project follows the CRISP-DM (Cross-Industry Standard Process for Data Mining) methodology.
-
-## Google Colab URL
-Main Colab: https://colab.research.google.com/drive/1kUMnF3t1LBc_sIk7DxoGiftW7PD-xbHn?usp=sharing
-
-Ablation Studies: https://colab.research.google.com/drive/122QYcgaAEBUcWkoH7RCLCsJL_jgAjsJC?usp=sharing
-
-## Video Demo
-https://youtu.be/eL6LcxXEnBg
-
-## CRISP-DM Implementation
-
-### 1. Business Understanding
-- **Objective**: Develop an accurate and user-friendly system for estimating calorie content from food images
-- **Success Criteria**:
-  - Model accuracy: 85% top-1 accuracy, 95% top-5 accuracy
-  - Calorie estimation: Within ±20% error margin of standard references
-  - User satisfaction: Positive feedback on app usability
-
-### 2. Data Understanding
-- **Dataset**: Food-101
-  - 101,000 images across 101 food categories
-  - Real-world food images with varying lighting and presentation
-  - Balanced dataset with 1,000 images per category
-  - https://www.kaggle.com/datasets/dansbecker/food-101
-- **Data Quality**:
-  - High-resolution images
-  - Multiple angles and presentations of each food type
-  - Real-world conditions capturing authentic scenarios
-
-### 3. Data Preparation
-- **Image Preprocessing**:
-  - Resizing to 224x224 pixels
-  - MobileNetV2 specific preprocessing
-  - Batch processing with TensorFlow data pipeline
-- **Data Pipeline**:
-  - Efficient data loading using TensorFlow datasets
-  - Batch size: 32
-  - Automated prefetching for optimization
-
-### 4. Modeling
-- **Architecture**:
-  - Base model: MobileNetV2 (pre-trained on ImageNet)
-  - A convolutional neural network (CNN) is a type of artificial neural network that uses deep learning to process and analyze data, particularly images
-  - Additional layers:
-    - Global Average Pooling
-    - Dense layer (256 units, ReLU activation)
-    - Dropout (0.5)
-    - Output layer (101 units, Softmax activation)
-- **Training Configuration**:
-  - Optimizer: Adam (learning rate: 0.001)
-  - Loss: Sparse Categorical Crossentropy
-  - Metrics: Accuracy and Top-5 Accuracy
-  - Epochs: 20
-
-### 5. Evaluation
-The model's performance was evaluated using multiple metrics and visualizations:
-- **Core Metrics**:
-  - Test Accuracy
-  - Top-5 Accuracy
-  - Loss curves
-- **Visualizations**:
-  - Training vs Validation Accuracy
-  - Training vs Validation Loss
-  - Confusion Matrix
-  - t-SNE Feature Space Visualization
-  - ROC Curve and AUC
-  - Feature Importance Analysis
-
-### 6. Deployment
-- **Interface**: Gradio web interface for easy interaction
-- **Features**:
-  - Image upload capability
-  - Real-time predictions
-  - Calorie estimation display
-- **Platform**: Deployed on Hugging Face Spaces for public access
-
-## Model Architecture
-```
-Model: Sequential
-Base: MobileNetV2
-_________________________________________________________________
-Layer (type)                Output Shape              Params    
-=================================================================
-mobilenetv2_1.00_224 (Model) (None, 7, 7, 1280)      2,257,984
-global_average_pooling2d    (None, 1280)             0         
-dense                       (None, 256)               327,936   
-dropout                     (None, 256)               0         
-dense_1                     (None, 101)               25,957    
-=================================================================
-Total params: 2,611,877
-Trainable params: 353,893
-Non-trainable params: 2,257,984
-```
-
-## Model Performance Visualizations
-
-### Inference Results
-The model has been tested on various food items through the Gradio interface, demonstrating robust performance across different food categories:
-
-1. **Mac and Cheese Detection**
-   ![Mac and Cheese Detection](MODEL-INFERENCES-IMAGES/infer-1.png)
-   - Successfully identified mac and cheese in a bowl
-   - Clean prediction with high confidence
-   - Interface shows predicted food type and estimated calories
-
-2. **Pizza Detection**
-   ![Pizza Detection](MODEL-INFERENCES-IMAGES/infer-2.png)
-   - Accurately recognized a pizza with toppings
-   - Demonstrated ability to handle complex food items with multiple ingredients
-   - Clear visualization of the prediction interface
-
-3. **Hamburger Detection**
-   ![Hamburger Detection](MODEL-INFERENCES-IMAGES/infer-3.png)
-   - Correctly identified a hamburger with multiple layers
-   - Showed robustness in handling composed food items
-   - Accurate calorie estimation for multi-component foods
-  
-4. **Hugging Face Demo**
-     ![Hugging Face Deployment Demo](MODEL-INFERENCES-IMAGES/hug-face-1.png)
-     ![Hugging Face Deployment Project Files](MODEL-INFERENCES-IMAGES/hug-face-2.png)
-   
-
-These inference results showcase the model's capability to:
-- Handle different food presentations
-- Process various lighting conditions
-- Recognize both simple and complex food items
-- Provide real-time predictions through the web interface
-
-## Requirements
-- TensorFlow 2.x
-- Python 3.7+
-- Additional libraries:
-  - tensorflow_datasets
-  - numpy
-  - matplotlib
-  - scikit-learn
-  - pandas
-  - seaborn
-  - gradio
-
-## Usage
-1. Install dependencies:
-```bash
-pip install tensorflow tensorflow_datasets numpy matplotlib scikit-learn pandas seaborn gradio
-```
-
-2. Run the application:
-```python
-python app.py
-```
-
-3. Upload a food image through the Gradio interface to get calorie estimation.
-
-## Important URLS
-
-Hugging Space URL
-https://huggingface.co/spaces/vmjs1412/DM-Final-Project-Calorie-Estimator
-
-Kaggle data set URL
-https://www.kaggle.com/datasets/dansbecker/food-101
-
-Google Colab URL
-https://colab.research.google.com/drive/1kUMnF3t1LBc_sIk7DxoGiftW7PD-xbHn?usp=sharing
-
-Ablation Studies Colab URL
-https://colab.research.google.com/drive/122QYcgaAEBUcWkoH7RCLCsJL_jgAjsJC?usp=sharing
-
-Presentation Link
-https://docs.google.com/presentation/d/1V842X6o33YDNyKAOg8TlbBxkSQFHObhPFtuufNrNUeQ/edit?usp=sharing
-
-Video Demo Link
-https://youtu.be/eL6LcxXEnBg
-
-
-## Future Improvements
-1. Expand the dataset to include more food categories
-2. Implement portion size estimation
-3. Add nutritional information beyond calories
-4. Enhance model robustness through additional data augmentation
-5. Develop mobile application for easier access
-
-
-
-
-
+Lakshmi Sriya Amperayani, Jayasurya Murali,
+Veera Venkata Vijaya Subhash.

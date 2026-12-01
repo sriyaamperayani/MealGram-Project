@@ -1,0 +1,14 @@
+# Pinned to the versions the original notebook actually ran on
+# (TF 2.17.1 / Gradio 5.9.1, Python 3.10), per the notebook's
+# stored outputs. Pin exact versions for the demo; train.py
+# uses the same versions. Re-pin deliberately, not by guessing.
+tensorflow==2.17.1
+tensorflow-datasets==4.9.6
+gradio==5.9.1
+numpy==1.26.4
+matplotlib==3.9.2
+scikit-learn==1.5.2
+pandas==2.2.3
+seaborn==0.13.2
+pillow==10.4.0
+huggingface-hub==0.26.2

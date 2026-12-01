@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Model weights — never committed; see models/README.md
+models/*.h5
+models/*.keras
+*.h5
+*.keras
+
+# Datasets (Food-101 is ~5 GB, downloaded by train.py via TFDS)
+data/food101/
+*.tfrecord
+/tmp/
+
+# Notebooks
+.ipynb_checkpoints/
+logs/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
